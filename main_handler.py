@@ -2,11 +2,15 @@ import socket
 from socket import socket
 from socket import AF_INET
 from socket import SOCK_STREAM
+from socket import getaddrinfo
+from socket import AF_UNSPEC
+from socket import AI_PASSIVE
 import threading
 import request_parser
 
 HOST = '127.0.0.1'
 PORT = 8888
+server = None
     
     
     
@@ -65,15 +69,25 @@ def handle_client_request(client_socket:socket):
     
     
     
-
-with socket(AF_INET, SOCK_STREAM) as s:
-    s.bind((HOST, PORT))
-    s.listen(10)
+for res in getaddrinfo(HOST, PORT, AF_UNSPEC, SOCK_STREAM, 0, AI_PASSIVE):
+    af, socktype, proto, canonname, sa = res
+    try:
+        server = socket(af, socktype, proto)
+    except OSError as msg:
+        server = None
+        continue
+    try:
+        server.bind(sa)
+        server.listen(10)
+    except OSError as msg:
+        server.close()
+        server = None
+        continue
+    break
     
-    while True:
-        client_socket, addr = s.accept()
-        
-        client_handler = threading.Thread(target=handle_client_request, args = (client_socket,))
-        client_handler.start()
+while True:
+    client_socket, addr = server.accept()
+    client_handler = threading.Thread(target=handle_client_request, args = (client_socket,))
+    client_handler.start()
         
     
